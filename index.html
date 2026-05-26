@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AP 일반화학: 용액의 특성 심화 시뮬레이션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+        }
+        input[type=range] {
+            accent-color: #3b82f6;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            width: 100%;
+            max-width: 800px;
+            height: auto;
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div class="bg-blue-600 text-white p-6 md:p-8">
+            <h1 class="text-3xl font-extrabold tracking-tight">XI. 용액의 특성 (Properties of Solutions)</h1>
+            <p class="text-blue-100 mt-3 text-lg">충남과학고 AP 일반화학 수업자료 기반 심화 시뮬레이션</p>
+        </div>
+
+        <div class="flex flex-wrap border-b-2 border-gray-200">
+            <button id="btn-tab1" class="flex-1 py-4 px-2 text-center text-sm md:text-base font-bold text-blue-700 border-b-4 border-blue-600 hover:bg-blue-50 transition" onclick="switchTab(1)">
+                1. 용액 형성 에너지
+            </button>
+            <button id="btn-tab2" class="flex-1 py-4 px-2 text-center text-sm md:text-base font-bold text-gray-500 border-b-4 border-transparent hover:bg-gray-50 hover:text-blue-600 transition" onclick="switchTab(2)">
+                2. 라울의 법칙
+            </button>
+            <button id="btn-tab3" class="flex-1 py-4 px-2 text-center text-sm md:text-base font-bold text-gray-500 border-b-4 border-transparent hover:bg-gray-50 hover:text-blue-600 transition" onclick="switchTab(3)">
+                3. 반트호프 계수
+            </button>
+            <button id="btn-tab4" class="flex-1 py-4 px-2 text-center text-sm md:text-base font-bold text-gray-500 border-b-4 border-transparent hover:bg-gray-50 hover:text-blue-600 transition" onclick="switchTab(4)">
+                4. 총괄성
+            </button>
+            <button id="btn-tab5" class="flex-1 py-4 px-2 text-center text-sm md:text-base font-bold text-gray-500 border-b-4 border-transparent hover:bg-gray-50 hover:text-blue-600 transition" onclick="switchTab(5)">
+                5. 두 휘발성 액체의 증류
+            </button>
+        </div>
+
+        <div id="tab1" class="p-6 md:p-8 block">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                <div class="col-span-1 lg:col-span-5 space-y-6">
+                    <div>
+                        <label class="block text-lg font-bold text-gray-800 mb-3">용질과 용매의 형태 선택</label>
+                        <select id="solType" class="w-full text-base border-2 border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500 font-semibold" onchange="updateEnthalpy()">
+                            <option value="polar_polar">1. 극성 용질 + 극성 용매 (예: 에탄올 + 물)</option>
+                            <option value="nonpolar_polar">2. 비극성 용질 + 극성 용매 (예: 헥산 + 물)</option>
+                            <option value="nonpolar_nonpolar">3. 비극성 용질 + 비극성 용매 (예: 헥산 + 벤젠)</option>
+                            <option value="polar_nonpolar">4. 극성 용질 + 비극성 용매 (예: NaCl + 벤젠)</option>
+                            <option value="nacl_water" selected>5. 특별 예시: NaCl(s) + H₂O(l) (열역학 해석)</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-blue-50 p-6 rounded-xl border border-blue-200 shadow-sm">
+                        <h3 class="text-xl font-bold text-blue-900 mb-4">단계별 에너지 수치 (ΔH)</h3>
+                        <ul class="text-base space-y-4 text-gray-800" id="enthalpy-desc"></ul>
+                    </div>
+
+                    <div class="bg-yellow-50 p-6 rounded-xl border border-yellow-300 shadow-sm">
+                        <h3 class="text-xl font-bold text-yellow-900 mb-3">열역학적 해석 (Gibbs 자유에너지)</h3>
+                        <p class="text-base text-gray-800 leading-relaxed font-medium" id="gibbs-desc"></p>
+                    </div>
+                </div>
+
+                <div class="col-span-1 lg:col-span-7 flex flex-col items-center bg-gray-50 p-6 border border-gray-200 rounded-xl shadow-inner">
+                    <h3 class="text-2xl font-bold text-center mb-6 text-gray-800">에너지(엔탈피) 준위 도표</h3>
+                    <canvas id="enthalpyCanvas" width="800" height="500"></canvas>
+                    <div class="mt-6 text-center bg-white border border-gray-300 p-4 rounded-lg w-full shadow-sm text-base">
+                        과정 1(용질 팽창)과 2(용매 팽창)는 <strong>결합을 끊는 흡열 과정(ΔH > 0, ↑)</strong>이며,<br>
+                        과정 3(섞임)은 <strong>새로운 인력을 형성하는 발열 과정(ΔH < 0, ↓)</strong>입니다.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab2" class="p-6 md:p-8 hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                <div class="col-span-1 lg:col-span-4 space-y-6">
+                    <div>
+                        <label class="block text-lg font-bold text-gray-800 mb-3">상호작용(편차) 선택</label>
+                        <select id="raoultType" class="w-full text-base border-2 border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500 font-semibold" onchange="updateRaoult()">
+                            <option value="ideal">1. 이상 용액 (Ideal Solution)</option>
+                            <option value="positive">2. 비이상 용액 (양의 편차 / Positive)</option>
+                            <option value="negative">3. 비이상 용액 (음의 편차 / Negative)</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-gray-100 p-6 rounded-xl border border-gray-300">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4">성분 몰분율(χ) 조작</h3>
+                        <label class="block text-base font-bold text-gray-700 mb-3">용매(A)의 몰분율(χA) : <span id="val-xa" class="text-blue-700 text-xl">0.50</span></label>
+                        <input type="range" id="slider-xa" min="0" max="100" value="50" class="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer" oninput="updateRaoult()">
+                        <div class="flex justify-between text-sm text-gray-600 mt-3 font-bold">
+                            <span>0 (순수 B)</span>
+                            <span>1 (순수 A)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50 p-6 rounded-xl border border-blue-200 shadow-sm">
+                        <h3 class="text-xl font-bold text-blue-900 mb-4">실시간 증기압 연산 결과</h3>
+                        <div class="grid grid-cols-2 gap-4 text-base font-medium">
+                            <div class="text-gray-600">P°_A (순수 용매)</div><div class="text-right font-mono">100 mmHg</div>
+                            <div class="text-gray-600">P°_B (순수 용질)</div><div class="text-right font-mono">40 mmHg</div>
+                            <div class="col-span-2 border-t-2 border-blue-300 my-1"></div>
+                            <div class="text-blue-700 font-bold">P_A (A 부분압력)</div><div class="text-right font-mono font-bold text-blue-700 text-xl" id="res-pa">-</div>
+                            <div class="text-green-700 font-bold">P_B (B 부분압력)</div><div class="text-right font-mono font-bold text-green-700 text-xl" id="res-pb">-</div>
+                            <div class="col-span-2 border-t-2 border-blue-300 my-1"></div>
+                            <div class="text-red-600 font-bold text-xl">P_total (전체)</div><div class="text-right font-mono font-bold text-red-600 text-2xl" id="res-pt">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-span-1 lg:col-span-8 flex flex-col space-y-8">
+                    <div class="bg-gray-50 p-6 border border-gray-200 rounded-xl shadow-inner">
+                        <h3 class="text-2xl font-bold text-center mb-6">증기압-몰분율 그래프 (Raoult's Law)</h3>
+                        <canvas id="vpCanvas" width="800" height="450"></canvas>
+                        <div class="w-full flex justify-between px-16 text-base text-gray-600 mt-4 font-mono font-bold">
+                            <span class="text-center">χ_A = 0<br>χ_B = 1</span>
+                            <span class="text-center mt-3">&larr; 용질(B) 증가 &nbsp;&nbsp;|&nbsp;&nbsp; 용매(A) 증가 &rarr;</span>
+                            <span class="text-center">χ_A = 1<br>χ_B = 0</span>
+                        </div>
+                    </div>
+                    <div id="raoult-desc-box" class="p-6 rounded-xl border-l-8 shadow-sm text-lg"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab3" class="p-6 md:p-8 hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                <div class="col-span-1 lg:col-span-5 space-y-6">
+                    <div>
+                        <label class="block text-lg font-bold text-gray-800 mb-3">용질 종류 선택 (전해질 여부)</label>
+                        <select id="vhSolute" class="w-full text-base border-2 border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500 font-semibold" onchange="updateVantHoff()">
+                            <option value="glucose">1. 포도당 (비전해질, i=1)</option>
+                            <option value="nacl" selected>2. NaCl (1:1 강전해질, 이상적 i=2)</option>
+                            <option value="mgcl2">3. MgCl₂ (1:2 강전해질, 이상적 i=3)</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-gray-100 p-6 rounded-xl border border-gray-300">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4">용액의 농도 조작</h3>
+                        <label class="block text-base font-bold text-gray-700 mb-3">농도 상태 조절</label>
+                        <input type="range" id="vhConc" min="0" max="100" value="50" class="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer" oninput="updateVantHoff()">
+                        <div class="flex justify-between text-sm text-gray-600 mt-3 font-bold">
+                            <span class="text-blue-600">묽은 용액 (농도 0)</span>
+                            <span class="text-red-600">진한 용액 (농도 높음)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-purple-50 p-6 rounded-xl border border-purple-200 shadow-sm">
+                        <h3 class="text-xl font-bold text-purple-900 mb-4">입자 수 계산 결과</h3>
+                        <div class="grid grid-cols-2 gap-4 text-base font-medium mb-3">
+                            <div class="text-gray-600">이상적인 계수 (Ideal i)</div><div class="text-right font-mono font-bold text-xl" id="vh-ideal">-</div>
+                            <div class="text-purple-700 font-bold">실제 계수 (Actual i)</div><div class="text-right font-mono font-bold text-purple-700 text-2xl" id="vh-actual">-</div>
+                        </div>
+                        <p id="vh-particle-desc" class="text-sm text-gray-700 mt-2 bg-white p-3 rounded border border-purple-100"></p>
+                    </div>
+
+                    <div class="bg-yellow-50 p-6 rounded-xl border border-yellow-300 shadow-sm">
+                        <h3 class="text-xl font-bold text-yellow-900 mb-3">📝 이온쌍(Ion Pair)의 개념</h3>
+                        <p class="text-base text-gray-800 leading-relaxed font-medium mb-2">
+                            <strong>이온쌍</strong>이란 반대 전하를 띤 이온들이 정전기적 인력에 의해 일시적으로 뭉쳐 <strong>마치 하나의 입자처럼 행동하는 현상</strong>을 의미합니다.
+                        </p>
+                        <p id="vh-theory-desc" class="text-base text-gray-800 leading-relaxed font-medium bg-white p-3 rounded-lg border border-yellow-200"></p>
+                    </div>
+                </div>
+
+                <div class="col-span-1 lg:col-span-7 flex flex-col items-center bg-gray-50 p-6 border border-gray-200 rounded-xl shadow-inner">
+                    <h3 class="text-2xl font-bold text-center mb-4">비커 내부 입자 거동 (시각화)</h3>
+                    <p class="text-center text-gray-600 font-medium mb-4">농도가 진해질수록 이온 간 거리가 가까워져 이온쌍 결합(점선 원) 확률이 증가합니다.</p>
+                    <canvas id="vhCanvas" width="700" height="480" class="bg-white rounded-xl shadow-sm border border-gray-300"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab4" class="p-6 md:p-8 hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                <div class="col-span-1 lg:col-span-4 space-y-6">
+                    <div>
+                        <label class="block text-lg font-bold text-gray-800 mb-3">총괄성 현상 선택</label>
+                        <select id="colPropType" class="w-full text-base border-2 border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500 font-semibold" onchange="updateColligative()">
+                            <option value="phase">1. 끓는점 오름 / 어는점 내림 (상평형 그림)</option>
+                            <option value="osmosis">2. 삼투압 (U자관 현상)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-lg font-bold text-gray-800 mb-3">용질 종류 (반트호프 계수 i)</label>
+                        <select id="colSolute" class="w-full text-base border-2 border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500 font-semibold" onchange="updateColligative()">
+                            <option value="1">포도당 (비전해질, i = 1)</option>
+                            <option value="2">NaCl (전해질, 이상적 i = 2)</option>
+                            <option value="3">MgCl₂ (전해질, 이상적 i = 3)</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-gray-100 p-6 rounded-xl border border-gray-300">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4">용액의 농도 조작</h3>
+                        <label class="block text-base font-bold text-gray-700 mb-3">농도 상태 (m 또는 M): <span id="val-conc" class="text-blue-700 text-xl">1.0</span></label>
+                        <input type="range" id="colConc" min="0" max="50" value="15" class="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer" oninput="updateColligative()">
+                        <div class="flex justify-between text-sm text-gray-600 mt-3 font-bold">
+                            <span>순수 용매 (0)</span>
+                            <span>진한 용액 (5.0)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50 p-6 rounded-xl border border-blue-200 shadow-sm" id="col-result-box">
+                        </div>
+                </div>
+
+                <div class="col-span-1 lg:col-span-8 flex flex-col items-center bg-gray-50 p-6 border border-gray-200 rounded-xl shadow-inner">
+                    <h3 class="text-2xl font-bold text-center mb-4" id="col-canvas-title">상평형 그림 (Phase Diagram)</h3>
+                    <p class="text-center text-gray-600 font-medium mb-4" id="col-canvas-desc">증기압 내림으로 인해 용액의 상평형 곡선이 이동하여 어는점이 낮아지고 끓는점이 높아집니다.</p>
+                    <canvas id="colCanvas" width="800" height="450" class="bg-white rounded-xl shadow-sm border border-gray-300"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab5" class="p-6 md:p-8 hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div class="col-span-1 lg:col-span-4 space-y-6">
+                    <div class="bg-gray-100 p-6 rounded-xl border border-gray-300 shadow-sm">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4">혼합물 조성 조작 (증류 시작점)</h3>
+                        <p class="text-sm text-gray-600 mb-3">
+                            <span class="font-bold text-blue-600">헥산(Hexane)</span>: 휘발성 큼 (끓는점 낮음, P° 높음)<br>
+                            <span class="font-bold text-red-600">헵탄(Heptane)</span>: 휘발성 작음 (끓는점 높음, P° 낮음)
+                        </p>
+                        <label class="block text-base font-bold text-gray-700 mb-3">성분 2 (헵탄)의 초기 몰분율 (X₂): <span id="val-dist-x2" class="text-red-600 text-xl font-mono">0.60</span></label>
+                        <input type="range" id="slider-dist-x2" min="10" max="90" value="60" class="w-full h-3 bg-gray-300 rounded-lg appearance-none cursor-pointer" oninput="updateDistillation()">
+                        <div class="flex justify-between text-sm text-gray-600 mt-3 font-bold">
+                            <span>0 (순수 헥산)</span>
+                            <span>1 (순수 헵탄)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-yellow-50 p-6 rounded-xl border border-yellow-300 shadow-sm">
+                        <h3 class="text-xl font-bold text-yellow-900 mb-3">📝 분별 증류 (1회 사이클 결과)</h3>
+                        <ul class="text-base text-gray-800 space-y-3 font-medium">
+                            <li>▶ 초기 액체 조성 (헵탄): <strong id="dist-liqiuid-x" class="text-gray-900 font-mono">0.600</strong></li>
+                            <li class="pl-4 text-red-600 font-bold border-l-2 border-red-300">증발 (끓음) &rarr; 평형 기체 생성</li>
+                            <li>▶ 기체 조성 (헵탄): <strong id="dist-vapor-y" class="text-blue-700 font-mono">0.312</strong></li>
+                            <li class="pl-4 text-blue-600 font-bold border-l-2 border-blue-300">응축 (냉각) &rarr; 새로운 액체 생성</li>
+                            <li>▶ 응축된 액체 조성: <strong id="dist-new-liquid" class="text-blue-700 font-mono">0.312</strong></li>
+                        </ul>
+                        <p class="mt-4 text-sm text-gray-700 bg-white p-3 border border-yellow-200 rounded">
+                            💡 증발과 응축을 한 번 거칠 때마다 <strong>휘발성이 큰 물질(헥산)의 비율이 높아집니다</strong> (헵탄 몰분율 X₂ 감소). 이 과정을 여러 번 반복(분별 증류)하면 순수한 헥산을 얻을 수 있습니다.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="col-span-1 lg:col-span-8 flex flex-col space-y-8">
+                    <div class="bg-gray-50 p-6 border border-gray-200 rounded-xl shadow-inner">
+                        <h3 class="text-xl font-bold text-center mb-2">압력-조성 상평형 그림 (등온)</h3>
+                        <p class="text-center text-sm text-gray-500 mb-4">점선 화살표를 따라 액체가 기화되고 응축되는 압력 변화 경로를 확인하세요.</p>
+                        <canvas id="pxCanvas" width="700" height="350" class="bg-white rounded border border-gray-300"></canvas>
+                    </div>
+
+                    <div class="bg-gray-50 p-6 border border-gray-200 rounded-xl shadow-inner">
+                        <h3 class="text-xl font-bold text-center mb-2">온도-조성 상평형 그림 (등압, 끓는점)</h3>
+                        <p class="text-center text-sm text-gray-500 mb-4">혼합용액이 끓고 다시 냉각(응축)되며 조성이 어떻게 변하는지 확인하세요.</p>
+                        <canvas id="txCanvas" width="700" height="350" class="bg-white rounded border border-gray-300"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 탭 관리 ---
+        function switchTab(tabNum) {
+            const tabs = [document.getElementById('tab1'), document.getElementById('tab2'), document.getElementById('tab3'), document.getElementById('tab4'), document.getElementById('tab5')];
+            const btns = [document.getElementById('btn-tab1'), document.getElementById('btn-tab2'), document.getElementById('btn-tab3'), document.getElementById('btn-tab4'), document.getElementById('btn-tab5')];
+
+            for(let i = 0; i < 5; i++) {
+                if (i === tabNum - 1) {
+                    tabs[i].classList.remove('hidden'); tabs[i].classList.add('block');
+                    btns[i].className = "flex-1 py-4 px-2 text-center text-sm md:text-base font-bold text-blue-700 border-b-4 border-blue-600 transition";
+                } else {
+                    tabs[i].classList.remove('block'); tabs[i].classList.add('hidden');
+                    btns[i].className = "flex-1 py-4 px-2 text-center text-sm md:text-base font-bold text-gray-500 border-b-4 border-transparent hover:bg-gray-50 hover:text-blue-600 transition";
+                }
+            }
+
+            if(tabNum === 1) updateEnthalpy();
+            else if(tabNum === 2) updateRaoult();
+            else if(tabNum === 3) updateVantHoff();
+            else if(tabNum === 4) updateColligative();
+            else if(tabNum === 5) updateDistillation();
+        }
+
+        // ==========================================
+        // --- 1번 탭: 용액 형성 에너지 로직 ---
+        // ==========================================
+        function updateEnthalpy() {
+            const type = document.getElementById('solType').value;
+            const desc = document.getElementById('enthalpy-desc');
+            const gibbs = document.getElementById('gibbs-desc');
+            
+            let H_initial, H_expanded, H_final;
+            let val12, val3, valSoln;
+
+            if (type === 'polar_polar') {
+                val12 = "크다 (흡열)"; val3 = "큰 음의값 (발열)"; valSoln = "거의 0에 가깝다 (-5 kJ/mol)";
+                H_initial = 340; H_expanded = 120; H_final = 350; 
+                desc.innerHTML = `
+                    <li><strong>1. 팽창 (ΔH1+ΔH2):</strong> <span class="text-red-600">${val12}</span><br>수소결합 등 강한 인력을 끊습니다.</li>
+                    <li><strong>2. 혼합 (ΔH3):</strong> <span class="text-blue-600">${val3}</span><br>새로운 강한 인력을 형성합니다.</li>
+                    <li class="pt-2 border-t border-blue-200"><strong>3. 용해 엔탈피:</strong> <span class="text-purple-700 font-bold">${valSoln}</span></li>
+                    <li class="font-bold text-blue-700 text-lg mt-2">👉 결과: 용액을 형성함 (발열 반응)</li>`;
+                gibbs.innerHTML = `물과 에탄올처럼 극성 물질끼리는 혼합 시(ΔH3) 팽창 에너지를 충분히 보상할 만큼 강한 인력을 형성합니다. 유사한 물질끼리 잘 섞이는 대표적 사례입니다.`;
+            } else if (type === 'nonpolar_polar') {
+                val12 = "크다 (흡열)"; val3 = "매우 작다 (발열)"; valSoln = "큰 양의값 (+140 kJ/mol)";
+                H_initial = 380; H_expanded = 120; H_final = 220; 
+                desc.innerHTML = `
+                    <li><strong>1. 팽창 (ΔH1+ΔH2):</strong> <span class="text-red-600">${val12}</span><br>극성 용매의 강한 인력을 끊습니다.</li>
+                    <li><strong>2. 혼합 (ΔH3):</strong> <span class="text-blue-600">${val3}</span><br>비극성과 극성 사이 인력이 너무 약합니다.</li>
+                    <li class="pt-2 border-t border-blue-200"><strong>3. 용해 엔탈피:</strong> <span class="text-purple-700 font-bold">${valSoln}</span></li>
+                    <li class="font-bold text-red-600 text-lg mt-2">👉 결과: 섞이지 않음 (층 분리)</li>`;
+                gibbs.innerHTML = `물(극성)의 결합을 끊는 데 막대한 에너지가 필요하지만, 기름(비극성)과 섞일 때 방출되는 에너지는 매우 적어 반응이 극도로 불안정(ΔH > 0)해집니다.`;
+            } else if (type === 'nonpolar_nonpolar') {
+                val12 = "작다 (흡열)"; val3 = "작다 (발열)"; valSoln = "거의 0 (이상용액)";
+                H_initial = 350; H_expanded = 280; H_final = 350; 
+                desc.innerHTML = `
+                    <li><strong>1. 팽창 (ΔH1+ΔH2):</strong> <span class="text-red-600">${val12}</span><br>약한 분산력만 끊어내면 됩니다.</li>
+                    <li><strong>2. 혼합 (ΔH3):</strong> <span class="text-blue-600">${val3}</span><br>유사한 크기의 분산력을 다시 형성합니다.</li>
+                    <li class="pt-2 border-t border-blue-200"><strong>3. 용해 엔탈피:</strong> <span class="text-purple-700 font-bold">${valSoln}</span></li>
+                    <li class="font-bold text-blue-700 text-lg mt-2">👉 결과: 자발적 용액 형성</li>`;
+                gibbs.innerHTML = `입자 간 인력이 서로 약하여 엔탈피 변화가 거의 없습니다. 이 경우 열역학적으로 <strong>엔트로피 증가(ΔS > 0, 무질서도 증가)</strong>가 변화를 주도하여 용액이 자발적으로 형성됩니다.`;
+            } else if (type === 'polar_nonpolar') {
+                val12 = "매우 크다 (흡열)"; val3 = "작다 (발열)"; valSoln = "큰 양의값 (+230 kJ/mol)";
+                H_initial = 380; H_expanded = 80; H_final = 150; 
+                desc.innerHTML = `
+                    <li><strong>1. 팽창 (ΔH1+ΔH2):</strong> <span class="text-red-600">${val12}</span><br>강력한 이온/극성 결합을 끊습니다.</li>
+                    <li><strong>2. 혼합 (ΔH3):</strong> <span class="text-blue-600">${val3}</span><br>비극성 용매는 이온을 둘러싸주지 못합니다.</li>
+                    <li class="pt-2 border-t border-blue-200"><strong>3. 용해 엔탈피:</strong> <span class="text-purple-700 font-bold">${valSoln}</span></li>
+                    <li class="font-bold text-red-600 text-lg mt-2">👉 결과: 섞이지 않음 (침전)</li>`;
+                gibbs.innerHTML = `소금(이온)을 벤젠(비극성)에 넣는 경우입니다. 이온 결합을 끊는 데 엄청난 에너지가 필요하나, 비극성 용매가 이를 안정화시켜주지 못하므로 섞이지 않습니다.`;
+            } else if (type === 'nacl_water') {
+                val12 = "+786 kJ/mol (격자에너지)"; val3 = "-783 kJ/mol (수화에너지)"; valSoln = "+3 kJ/mol (약한 흡열)";
+                H_initial = 360; H_expanded = 80; H_final = 320; 
+                desc.innerHTML = `
+                    <li><strong>1. 결정 붕괴 (ΔH1):</strong> <span class="text-red-600 font-bold text-lg">${val12}</span><br>이온 결합을 끊는 데 큰 에너지가 필요합니다.</li>
+                    <li><strong>2. 수화 (ΔH2+ΔH3):</strong> <span class="text-blue-600 font-bold text-lg">${val3}</span><br>물 분자가 이온을 둘러싸며 에너지를 방출합니다.</li>
+                    <li class="pt-2 border-t border-blue-200"><strong>3. 용해 엔탈피:</strong> <span class="text-purple-700 font-bold text-xl">${valSoln}</span></li>
+                    <li class="font-bold text-blue-700 text-xl mt-2">👉 결과: 자발적으로 녹음 (용액이 약간 차가워짐)</li>`;
+                gibbs.innerHTML = `<span class="font-bold text-red-600 text-lg">※ 활동지 핵심 내용:</span> NaCl 용해는 에너지가 약간 높아지는 흡열 반응(+3 kJ/mol)입니다. (그래프 최종 준위가 살짝 높음)<br>하지만 고체가 수용액이 되면서 <strong>무질서도(엔트로피, ΔS)가 폭발적으로 증가</strong>합니다. <strong>자유에너지 식(ΔG = ΔH - TΔS)</strong>에 따라 ΔG < 0 이 되므로 자발적으로 용해됩니다.`;
+            }
+
+            drawEnthalpyDiagram(H_initial, H_expanded, H_final, val12, val3, valSoln);
+        }
+
+        function drawEnthalpyDiagram(H_initial, H_expanded, H_final, text12, text3, textSoln) {
+            const canvas = document.getElementById('enthalpyCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const padX = 100, padY = 50;
+            const plotW = canvas.width - padX - 50;
+            const plotH = canvas.height - padY - 80;
+            
+            ctx.beginPath();
+            ctx.moveTo(padX, padY - 20);
+            ctx.lineTo(padX, padY + plotH + 30);
+            ctx.strokeStyle = '#374151'; ctx.lineWidth = 4; ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(padX - 10, padY - 15);
+            ctx.lineTo(padX, padY - 35);
+            ctx.lineTo(padX + 10, padY - 15);
+            ctx.fillStyle = '#374151'; ctx.fill();
+
+            ctx.save();
+            ctx.translate(40, (padY + plotH) / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.font = 'bold 18px sans-serif'; 
+            ctx.fillStyle = '#1f2937'; 
+            ctx.textAlign = 'center';
+            ctx.fillText('에너지 (H)', 0, 0);
+            ctx.restore();
+
+            const stepW = 140;
+            const x1 = padX + 40;
+            const x2 = x1 + stepW + 90;
+            const x3 = x2 + stepW + 90;
+
+            ctx.beginPath();
+            ctx.setLineDash([8, 8]);
+            ctx.moveTo(padX, H_initial);
+            ctx.lineTo(canvas.width - 20, H_initial);
+            ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.setLineDash([]);
+            
+            ctx.fillStyle = '#6b7280';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('초기 에너지 기준선', canvas.width - 20, H_initial - 10);
+
+            if(Math.abs(H_final - H_initial) > 5) {
+                const isEndo = H_final < H_initial; 
+                ctx.fillStyle = isEndo ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)';
+                const topY = Math.min(H_initial, H_final);
+                const heightY = Math.abs(H_initial - H_final);
+                ctx.fillRect(x3, topY, stepW, heightY);
+            }
+
+            const drawLevel = (x, y, label1, label2, color) => {
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + stepW, y);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 6;
+                ctx.stroke();
+
+                ctx.font = 'bold 16px sans-serif';
+                ctx.fillStyle = '#1f2937';
+                ctx.textAlign = 'center';
+                ctx.fillText(label1, x + stepW/2, y + 25);
+                if(label2) {
+                    ctx.font = '14px sans-serif';
+                    ctx.fillStyle = '#4b5563';
+                    ctx.fillText(label2, x + stepW/2, y + 45);
+                }
+            };
+
+            drawLevel(x1, H_initial, '분리된 용질/용매', '(초기 상태)', '#2563eb');
+            drawLevel(x2, H_expanded, '팽창된 용질/용매', '(결합 끊어짐)', '#f59e0b');
+            drawLevel(x3, H_final, '최종 용액', '(새로운 결합 형성)', '#8b5cf6');
+
+            const drawArrow = (fromX, fromY, toY, color, labelTop, labelBot) => {
+                ctx.beginPath();
+                ctx.moveTo(fromX, fromY);
+                ctx.lineTo(fromX, toY);
+                ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.stroke();
+                
+                ctx.beginPath();
+                if(toY < fromY) { 
+                    ctx.moveTo(fromX, toY); ctx.lineTo(fromX - 10, toY + 14); ctx.lineTo(fromX + 10, toY + 14);
+                } else { 
+                    ctx.moveTo(fromX, toY); ctx.lineTo(fromX - 10, toY - 14); ctx.lineTo(fromX + 10, toY - 14);
+                }
+                ctx.fillStyle = color; ctx.fill();
+
+                ctx.textAlign = 'left';
+                let textY = (fromY + toY)/2;
+                
+                ctx.fillStyle = '#1f2937';
+                ctx.font = 'bold 16px sans-serif';
+                ctx.fillText(labelTop, fromX + 15, textY - 8);
+                
+                ctx.fillStyle = color;
+                ctx.font = 'bold 15px sans-serif';
+                ctx.fillText(labelBot, fromX + 15, textY + 12);
+            };
+
+            let val12_clean = text12.split(' (')[0];
+            let val3_clean = text3.split(' (')[0];
+            let valSoln_clean = textSoln.split(' (')[0];
+
+            drawArrow(x1 + stepW + 45, H_initial, H_expanded, '#ef4444', 'ΔH1 + ΔH2', val12_clean);
+            drawArrow(x2 + stepW + 45, H_expanded, H_final, '#10b981', 'ΔH3', val3_clean);
+
+            if(Math.abs(H_initial - H_final) > 5) {
+                const isEndo = H_final < H_initial;
+                const color = isEndo ? '#ef4444' : '#3b82f6';
+                drawArrow(x3 - 20, H_initial, H_final, color, 'ΔH_soln', valSoln_clean);
+            } else {
+                ctx.fillStyle = '#8b5cf6';
+                ctx.font = 'bold 16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('ΔH_soln ≈ 0', x3 + stepW/2, H_final - 10);
+            }
+        }
+
+
+        // ==========================================
+        // --- 2번 탭: 라울의 법칙 로직 ---
+        // ==========================================
+        function updateRaoult() {
+            const type = document.getElementById('raoultType').value;
+            const xa_percent = document.getElementById('slider-xa').value;
+            const xa = xa_percent / 100;
+            const xb = 1 - xa;
+            
+            document.getElementById('val-xa').innerText = xa.toFixed(2);
+
+            const P_A_deg = 100; 
+            const P_B_deg = 40;  
+            
+            let dev_factor = 0;
+            let descBox = document.getElementById('raoult-desc-box');
+
+            if (type === 'ideal') {
+                dev_factor = 0;
+                descBox.className = "p-6 rounded-xl border-l-8 border-gray-500 bg-gray-50 shadow-md";
+                descBox.innerHTML = `
+                    <h4 class="font-bold text-gray-800 text-2xl mb-4">1. 이상 용액 (Ideal Solution)</h4>
+                    <p class="text-lg text-gray-800 mb-3"><strong>🔍 인력 세기:</strong> <span class="bg-yellow-200 px-2 rounded">A-B 인력 ≈ A-A 인력 ≈ B-B 인력</span></p>
+                    <p class="text-lg text-gray-800 mb-3"><strong>💡 원리:</strong> 용매(A)와 용질(B)이 섞였을 때 형성되는 상호작용의 크기가, 각각 순수한 상태일 때 자기들끼리 당기는 힘과 거의 똑같습니다.</p>
+                    <p class="text-lg text-gray-800"><strong>👉 결과:</strong> 두 성분 모두 섞이기 전과 똑같은 자유로움으로 기체로 증발합니다. 예측 압력과 실제 압력이 완벽히 일치하여 <strong>그래프가 완전한 직선</strong>이 됩니다. (예: 벤젠 + 톨루엔)</p>
+                `;
+            } else if (type === 'positive') {
+                dev_factor = 40; 
+                descBox.className = "p-6 rounded-xl border-l-8 border-red-500 bg-red-50 shadow-md";
+                descBox.innerHTML = `
+                    <h4 class="font-bold text-red-800 text-2xl mb-4">2. 양의 편차 (Positive Deviation)</h4>
+                    <p class="text-lg text-red-900 mb-3"><strong>🔍 인력 세기:</strong> <span class="bg-red-200 px-2 rounded font-bold">A-B 인력 < A-A 인력, B-B 인력</span></p>
+                    <p class="text-lg text-red-900 mb-3"><strong>💡 원리 (왜 A, B 모두 편차가 생기는가?):</strong><br>A와 B가 섞이면서 기존의 튼튼한 결합이 끊어지고, 훨씬 <strong>헐겁고 약한 결합(A-B)</strong>이 형성됩니다. 서로를 제대로 붙잡아주지 못하므로 <strong>A 분자와 B 분자 모두 액체 상태를 탈출하기 쉬워집니다.</strong></p>
+                    <p class="text-lg text-red-900"><strong>👉 결과:</strong> A와 B 모두 예측치(점선)보다 기체로 증발을 잘해서 <strong>실제 증기압이 높게 측정(위로 볼록한 실선)</strong>됩니다. (결합이 끊어져 약해지므로 주로 <strong>흡열 반응, ΔH > 0</strong>)</p>
+                `;
+            } else if (type === 'negative') {
+                dev_factor = -30; 
+                descBox.className = "p-6 rounded-xl border-l-8 border-blue-500 bg-blue-50 shadow-md";
+                descBox.innerHTML = `
+                    <h4 class="font-bold text-blue-800 text-2xl mb-4">3. 음의 편차 (Negative Deviation)</h4>
+                    <p class="text-lg text-blue-900 mb-3"><strong>🔍 인력 세기:</strong> <span class="bg-blue-200 px-2 rounded font-bold">A-B 인력 > A-A 인력, B-B 인력</span></p>
+                    <p class="text-lg text-blue-900 mb-3"><strong>💡 원리 (왜 A, B 모두 편차가 생기는가?):</strong><br>A와 B가 섞이면서 기존에는 없던 아주 강력한 결합(예: 수소결합 등)을 서로 맺게 됩니다. <strong>A와 B가 서로를 꽉 끌어안고 놓아주지 않게 됩니다.</strong></p>
+                    <p class="text-lg text-blue-900"><strong>👉 결과:</strong> A와 B 분자 모두 기체로 탈출하지 못하고 액체에 머무르려 합니다. 따라서 <strong>실제 증기압이 예측치보다 낮게 측정(아래로 오목한 실선)</strong>됩니다. (강한 결합이 생기므로 주로 <strong>발열 반응, ΔH < 0</strong>)</p>
+                `;
+            }
+
+            const p_a_ideal = P_A_deg * xa;
+            const p_b_ideal = P_B_deg * xb;
+            
+            const dev_a = dev_factor * xa * xb * 1.5;
+            const dev_b = dev_factor * xa * xb * 1.5;
+
+            const p_a = Math.max(0, p_a_ideal + dev_a);
+            const p_b = Math.max(0, p_b_ideal + dev_b);
+            const p_total = p_a + p_b;
+
+            document.getElementById('res-pa').innerText = p_a.toFixed(1);
+            document.getElementById('res-pb').innerText = p_b.toFixed(1);
+            document.getElementById('res-pt').innerText = p_total.toFixed(1);
+
+            drawChart(P_A_deg, P_B_deg, dev_factor, xa, p_a, p_b, p_total);
+        }
+
+        function drawChart(Pa0, Pb0, dev, current_xa, cur_pa, cur_pb, cur_pt) {
+            const canvas = document.getElementById('vpCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            const w = canvas.width;
+            const h = canvas.height;
+            const padX = 100;
+            const padY = 60;
+            const plotW = w - 2 * padX;
+            const plotH = h - 2 * padY;
+            const maxP = 150;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const getX = (xa) => padX + xa * plotW;
+            const getY = (p) => padY + plotH - (p / maxP) * plotH;
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 3;
+            ctx.moveTo(padX, padY - 20); ctx.lineTo(padX, padY + plotH);
+            ctx.lineTo(padX + plotW, padY + plotH); ctx.lineTo(padX + plotW, padY - 20);
+            ctx.stroke();
+
+            ctx.fillStyle = '#4b5563'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'right';
+            ctx.fillText('0', padX - 15, padY + plotH + 5);
+            ctx.fillText(maxP.toString(), padX - 15, padY + 5);
+            ctx.textAlign = 'left';
+            ctx.fillText('증기압 (mmHg)', 15, 30);
+
+            ctx.setLineDash([8, 6]); ctx.lineWidth = 2;
+            
+            ctx.beginPath(); ctx.strokeStyle = 'rgba(37, 99, 235, 0.4)'; 
+            ctx.moveTo(getX(0), getY(0)); ctx.lineTo(getX(1), getY(Pa0)); ctx.stroke();
+
+            ctx.beginPath(); ctx.strokeStyle = 'rgba(16, 185, 129, 0.4)'; 
+            ctx.moveTo(getX(0), getY(Pb0)); ctx.lineTo(getX(1), getY(0)); ctx.stroke();
+
+            ctx.beginPath(); ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)'; 
+            ctx.moveTo(getX(0), getY(Pb0)); ctx.lineTo(getX(1), getY(Pa0)); ctx.stroke();
+
+            ctx.setLineDash([]); ctx.lineWidth = 4;
+
+            const steps = 60;
+            const ptsA = [], ptsB = [], ptsT = [];
+            for(let i=0; i<=steps; i++) {
+                let x = i / steps;
+                let ideal_a = Pa0 * x;
+                let ideal_b = Pb0 * (1-x);
+                let d = dev * x * (1-x) * 1.5;
+                ptsA.push({x: getX(x), y: getY(ideal_a + d)});
+                ptsB.push({x: getX(x), y: getY(ideal_b + d)});
+                ptsT.push({x: getX(x), y: getY(ideal_a + ideal_b + 2*d)});
+            }
+
+            const drawCurve = (points, color) => {
+                ctx.beginPath(); ctx.strokeStyle = color;
+                ctx.moveTo(points[0].x, points[0].y);
+                for(let i=1; i<points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+                ctx.stroke();
+            }
+
+            drawCurve(ptsA, '#2563eb'); 
+            drawCurve(ptsB, '#10b981'); 
+            drawCurve(ptsT, '#ef4444');
+
+            const curX = getX(current_xa);
+            ctx.beginPath(); ctx.strokeStyle = '#374151'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+            ctx.moveTo(curX, padY); ctx.lineTo(curX, padY + plotH); ctx.stroke(); ctx.setLineDash([]);
+
+            const drawDot = (x, y, color) => {
+                ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2);
+                ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+            };
+
+            drawDot(curX, getY(cur_pa), '#2563eb');
+            drawDot(curX, getY(cur_pb), '#10b981');
+            drawDot(curX, getY(cur_pt), '#ef4444');
+
+            ctx.font = 'bold 18px sans-serif';
+            ctx.fillStyle = '#2563eb'; ctx.fillText('P°_A', getX(1) + 15, getY(Pa0) + 6);
+            ctx.fillStyle = '#10b981'; ctx.fillText('P°_B', getX(0) - 55, getY(Pb0) + 6);
+
+            if(dev !== 0) {
+                ctx.font = 'bold 16px sans-serif';
+                ctx.fillStyle = '#ef4444'; 
+                ctx.fillText('P_total (실제)', getX(0.5) - 30, getY(ptsT[30].y) - 20);
+            }
+        }
+
+
+        // ==========================================
+        // --- 3번 탭: 반트호프 계수와 이온쌍 로직 ---
+        // ==========================================
+        function updateVantHoff() {
+            const type = document.getElementById('vhSolute').value;
+            const conc = parseInt(document.getElementById('vhConc').value);
+
+            const total_solute = 10 + Math.round((conc / 100) * 30);
+
+            let ideal_i, actual_i, pairs = 0;
+            let particleDesc, theoryDesc;
+
+            if (type === 'glucose') {
+                ideal_i = 1; pairs = 0;
+                let actual_particles = total_solute;
+                actual_i = ideal_i.toFixed(2);
+                
+                particleDesc = `현재 용해된 포도당 분자 수: <strong class="text-blue-600">${total_solute}개</strong><br>포도당은 이온화되지 않으므로 <strong>총 입자 수도 ${actual_particles}개</strong>입니다.`;
+                theoryDesc = `포도당은 비전해질이므로 물 속에서 이온화되지 않습니다. 따라서 농도가 진해져서 입자가 많아지더라도 <strong>반트호프 계수(i)는 1로 일정</strong>하게 유지되며, 이온쌍도 형성되지 않습니다.`;
+            } else if (type === 'nacl') {
+                ideal_i = 2; 
+                let pair_ratio = (conc / 100) * 0.4; 
+                pairs = Math.round(total_solute * pair_ratio); 
+                
+                let ideal_particles = total_solute * 2;
+                let actual_particles = ideal_particles - pairs;
+                actual_i = (actual_particles / total_solute).toFixed(2);
+
+                particleDesc = `현재 용해된 NaCl 분자 수: <strong class="text-blue-600">${total_solute}개</strong><br>이상적인 이온 수: ${ideal_particles}개 (Na⁺ ${total_solute}개, Cl⁻ ${total_solute}개)<br><strong class="text-red-600 text-base">현재 뭉쳐있는 이온쌍: ${pairs}개</strong> (각각 1개의 덩어리로 작용하여 총 ${actual_particles}개 입자 존재)`;
+                theoryDesc = `강전해질인 NaCl은 이상적으로 2개의 이온으로 나뉘어야 합니다 (i=2). 하지만 농도가 진해질수록 이온 간 거리가 가까워져 <strong>일시적으로 묶이는 이온쌍(Ion Pair) 비중이 증가</strong>합니다. 묶인 이온은 하나의 입자처럼 행동하므로 실제 반트호프 계수(i)가 2에서 떨어집니다.`;
+            } else if (type === 'mgcl2') {
+                ideal_i = 3; 
+                let pair_ratio = (conc / 100) * 0.6;
+                pairs = Math.round(total_solute * pair_ratio);
+                
+                let ideal_particles = total_solute * 3;
+                let actual_particles = ideal_particles - pairs;
+                actual_i = (actual_particles / total_solute).toFixed(2);
+
+                particleDesc = `현재 용해된 MgCl₂ 분자 수: <strong class="text-blue-600">${total_solute}개</strong><br>이상적인 이온 수: ${ideal_particles}개 (Mg²⁺ ${total_solute}개, Cl⁻ ${total_solute*2}개)<br><strong class="text-red-600 text-base">현재 뭉쳐있는 이온쌍: ${pairs}개</strong> (Mg²⁺-Cl⁻ 결합으로 총 ${actual_particles}개 입자 존재)`;
+                theoryDesc = `MgCl₂는 이상적으로 3개의 이온으로 나뉘어야 합니다 (i=3). 양이온(Mg²⁺)의 전하량이 커서 정전기적 인력이 강하므로, <strong>농도 증가에 따른 이온쌍 형성(i 감소 효과)이 1:1 전해질보다 더 극적으로 나타납니다.</strong>`;
+            }
+
+            document.getElementById('vh-ideal').innerText = ideal_i.toFixed(2);
+            document.getElementById('vh-actual').innerText = actual_i;
+            document.getElementById('vh-particle-desc').innerHTML = particleDesc;
+            document.getElementById('vh-theory-desc').innerHTML = theoryDesc;
+
+            drawVantHoffCanvas(type, total_solute, pairs);
+        }
+
+        function drawVantHoffCanvas(type, total_solute, pairs) {
+            const canvas = document.getElementById('vhCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            
+            ctx.clearRect(0, 0, w, h);
+
+            const bX = 120, bY = 50, bW = w - 240, bH = h - 90;
+            ctx.beginPath();
+            ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 6;
+            ctx.moveTo(bX, bY); ctx.lineTo(bX, bY + bH);
+            ctx.quadraticCurveTo(bX, bY + bH + 20, bX + 20, bY + bH + 20);
+            ctx.lineTo(bX + bW - 20, bY + bH + 20);
+            ctx.quadraticCurveTo(bX + bW, bY + bH + 20, bX + bW, bY + bH);
+            ctx.lineTo(bX + bW, bY);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(191, 219, 254, 0.5)';
+            ctx.beginPath();
+            ctx.moveTo(bX + 3, bY + 40); ctx.lineTo(bX + 3, bY + bH);
+            ctx.quadraticCurveTo(bX + 3, bY + bH + 17, bX + 20, bY + bH + 17);
+            ctx.lineTo(bX + bW - 20, bY + bH + 17);
+            ctx.quadraticCurveTo(bX + bW - 3, bY + bH + 17, bX + bW - 3, bY + bH);
+            ctx.lineTo(bX + bW - 3, bY + 40);
+            ctx.fill();
+
+            const particles = [];
+            const r = 14; 
+            const addParticle = (color, text, isPair=false, pairColor=null, pairText=null) => {
+                let overlap = true, x, y, tries = 0;
+                while(overlap && tries < 50) { 
+                    x = bX + r + 15 + Math.random() * (bW - 2*r - 30 - (isPair ? 2.2*r : 0));
+                    y = bY + 60 + Math.random() * (bH - 2*r - 50);
+                    overlap = false;
+                    for(let p of particles) {
+                        const dx = p.x - x; const dy = p.y - y;
+                        if(Math.sqrt(dx*dx + dy*dy) < (isPair ? 3.2*r : 2.2*r)) { overlap = true; break; }
+                    }
+                    tries++;
+                }
+                particles.push({x, y, color, text, isPair, pairColor, pairText});
+            };
+
+            if (type === 'glucose') {
+                for(let i=0; i<total_solute; i++) addParticle('#10b981', 'G');
+            } else if (type === 'nacl') {
+                for(let i=0; i<pairs; i++) addParticle('#2563eb', '+', true, '#ef4444', '-');
+                for(let i=0; i<total_solute - pairs; i++) addParticle('#2563eb', '+');
+                for(let i=0; i<total_solute - pairs; i++) addParticle('#ef4444', '-');
+            } else if (type === 'mgcl2') {
+                for(let i=0; i<pairs; i++) addParticle('#8b5cf6', '2+', true, '#ef4444', '-');
+                for(let i=0; i<total_solute - pairs; i++) addParticle('#8b5cf6', '2+');
+                for(let i=0; i<(total_solute * 2) - pairs; i++) addParticle('#ef4444', '-');
+            }
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = 'bold 15px sans-serif';
+
+            particles.forEach(p => {
+                if (p.isPair) {
+                    ctx.beginPath();
+                    ctx.setLineDash([5, 5]);
+                    ctx.strokeStyle = '#4b5563';
+                    ctx.lineWidth = 2.5;
+                    ctx.ellipse(p.x + r * 0.85, p.y, r * 2.1, r * 1.3, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color; ctx.fill();
+                    ctx.fillStyle = '#fff'; ctx.fillText(p.text, p.x, p.y + 1);
+
+                    ctx.beginPath(); ctx.arc(p.x + r * 1.7, p.y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = p.pairColor; ctx.fill();
+                    ctx.fillStyle = '#fff'; ctx.fillText(p.pairText, p.x + r * 1.7, p.y + 1);
+                } else {
+                    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color; ctx.fill();
+                    ctx.fillStyle = '#fff'; ctx.fillText(p.text, p.x, p.y + 1);
+                }
+            });
+
+            ctx.font = 'bold 18px "Malgun Gothic"';
+            ctx.fillStyle = '#374151';
+            ctx.textAlign = 'left';
+            if (type === 'glucose') {
+                ctx.fillStyle = '#10b981'; ctx.fillText('● 포도당 (비전해질 분자)', 20, 30);
+            } else if (type === 'nacl') {
+                ctx.fillStyle = '#2563eb'; ctx.fillText('● Na⁺ (양이온)', 20, 30);
+                ctx.fillStyle = '#ef4444'; ctx.fillText('● Cl⁻ (음이온)', 180, 30);
+                ctx.fillStyle = '#4b5563'; ctx.fillText('단일 입자처럼 행동하는 이온쌍 (점선)', 330, 30);
+            } else {
+                ctx.fillStyle = '#8b5cf6'; ctx.fillText('● Mg²⁺ (양이온)', 20, 30);
+                ctx.fillStyle = '#ef4444'; ctx.fillText('● Cl⁻ (음이온)', 190, 30);
+                ctx.fillStyle = '#4b5563'; ctx.fillText('단일 입자처럼 행동하는 이온쌍 (점선)', 350, 30);
+            }
+        }
+
+
+        // ==========================================
+        // --- 4번 탭: 용액의 총괄성 로직 ---
+        // ==========================================
+        function updateColligative() {
+            const type = document.getElementById('colPropType').value;
+            const i = parseInt(document.getElementById('colSolute').value);
+            const conc = parseInt(document.getElementById('colConc').value) / 10; 
+            
+            document.getElementById('val-conc').innerText = conc.toFixed(1);
+
+            const resBox = document.getElementById('col-result-box');
+            const cTitle = document.getElementById('col-canvas-title');
+            const cDesc = document.getElementById('col-canvas-desc');
+
+            const Kb = 0.512; 
+            const Kf = 1.86;  
+            const R = 0.082;  
+            const T = 298;    
+
+            const eff_conc = i * conc; 
+            const dtb = eff_conc * Kb;
+            const dtf = eff_conc * Kf;
+            const pi = eff_conc * R * T;
+
+            if (type === 'phase') {
+                cTitle.innerText = "상평형 그림 (Phase Diagram)";
+                cDesc.innerHTML = `총괄성은 입자의 <strong>종류에 무관하게 수에만 비례</strong>합니다.<br>용질 입자가 증발을 방해하여 증기압이 전 온도 구간에 걸쳐 일정하게 내려가면, 정상 끓는점은 올라가고 어는점은 내려갑니다.`;
+                resBox.innerHTML = `
+                    <h3 class="text-xl font-bold text-blue-900 mb-4">온도 변화 계산 결과</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between text-base">
+                            <span class="text-gray-700">유효 입자 농도 (i × m)</span>
+                            <span class="font-bold text-gray-900 font-mono">${eff_conc.toFixed(1)} m</span>
+                        </div>
+                        <div class="border-t border-blue-200"></div>
+                        <div class="flex justify-between text-base">
+                            <span class="text-red-700 font-bold">끓는점 오름 (ΔTb)</span>
+                            <span class="font-bold text-red-700 font-mono">+${dtb.toFixed(2)} °C</span>
+                        </div>
+                        <div class="flex justify-between text-sm text-gray-500 pl-4">
+                            <span>새로운 끓는점</span>
+                            <span class="font-mono">${(100 + dtb).toFixed(2)} °C</span>
+                        </div>
+                        <div class="flex justify-between text-base mt-2">
+                            <span class="text-blue-700 font-bold">어는점 내림 (ΔTf)</span>
+                            <span class="font-bold text-blue-700 font-mono">-${dtf.toFixed(2)} °C</span>
+                        </div>
+                        <div class="flex justify-between text-sm text-gray-500 pl-4">
+                            <span>새로운 어는점</span>
+                            <span class="font-mono">${(0 - dtf).toFixed(2)} °C</span>
+                        </div>
+                    </div>
+                `;
+                drawPhaseDiagramCanvas(eff_conc);
+            } else if (type === 'osmosis') {
+                cTitle.innerText = "삼투압 현상 (Osmotic Pressure)";
+                cDesc.innerHTML = `반투막을 통해 용매(물)가 농도가 진한 용액 쪽으로 이동하여 양쪽 수위 차이가 발생합니다.<br>이 수위 차이(h)에 의한 압력이 바로 <strong>삼투압(π = iMRT)</strong>과 같습니다.`;
+                resBox.innerHTML = `
+                    <h3 class="text-xl font-bold text-blue-900 mb-4">삼투압 계산 결과 (25°C 기준)</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between text-base">
+                            <span class="text-gray-700">유효 몰농도 (i × M)</span>
+                            <span class="font-bold text-gray-900 font-mono">${eff_conc.toFixed(1)} M</span>
+                        </div>
+                        <div class="border-t border-blue-200"></div>
+                        <div class="flex justify-between text-lg mt-2">
+                            <span class="text-purple-700 font-bold">삼투압 (π)</span>
+                            <span class="font-bold text-purple-700 font-mono">${pi.toFixed(1)} atm</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mt-2 bg-white p-3 rounded font-bold border border-blue-100">
+                            계산식: π = ${eff_conc.toFixed(1)} × 0.082 × 298
+                        </p>
+                    </div>
+                `;
+                drawOsmosisCanvas(eff_conc);
+            }
+        }
+
+        function drawPhaseDiagramCanvas(eff_conc) {
+            const canvas = document.getElementById('colCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const padX = 100, padY = 50, plotW = w - 150, plotH = h - 100;
+            
+            // X, Y 축
+            ctx.beginPath();
+            ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 3;
+            ctx.moveTo(padX, padY - 20); ctx.lineTo(padX, padY + plotH);
+            ctx.lineTo(padX + plotW + 30, padY + plotH);
+            ctx.stroke();
+
+            ctx.fillStyle = '#4b5563'; ctx.font = 'bold 18px "Malgun Gothic"';
+            ctx.textAlign = 'center'; ctx.fillText('온도 (T)', padX + plotW / 2, padY + plotH + 40);
+            ctx.save();
+            ctx.translate(40, padY + plotH / 2); ctx.rotate(-Math.PI / 2);
+            ctx.fillText('증기압 (P)', 0, 0);
+            ctx.restore();
+
+            // 1기압 가로 점선
+            const y1atm = padY + 80;
+            ctx.beginPath(); ctx.setLineDash([6, 6]); ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+            ctx.moveTo(padX, y1atm); ctx.lineTo(padX + plotW, y1atm); ctx.stroke();
+            ctx.fillStyle = '#4b5563'; ctx.textAlign = 'right'; ctx.fillText('1 atm', padX - 10, y1atm + 5);
+            ctx.setLineDash([]);
+
+            // 시각적 가시성을 위해 X, Y 좌표 매핑
+            const getX = T => padX + ((T - (-60)) / 220) * plotW; 
+            const getY = P => padY + plotH - (P / 1.5) * plotH;   
+
+            const TP_T = 0; // 삼중점 온도
+            const TP_P = 0.1; // 삼중점 기압
+            
+            // 수학적 지수 함수 모델
+            const P_vap = (T) => 0.1 * Math.exp(0.023 * T);
+            const P_sub = (T) => 0.1 * Math.exp(0.08 * T); 
+            const T_melt = (P) => 0 - (P - 0.1) * 15; 
+
+            // 증기압 내림
+            const dP_ratio = eff_conc * 0.035; 
+            const X_solvent = 1 - dP_ratio;
+            const P_sol_vap = (T) => P_vap(T) * X_solvent;
+
+            // 용액의 새로운 삼중점
+            const new_TP_T = Math.log(X_solvent) / (0.08 - 0.023);
+            const new_TP_P = P_sub(new_TP_T);
+
+            // 용액의 융해 곡선
+            const T_sol_melt = (P) => new_TP_T - (P - new_TP_P) * 15;
+
+            // 1기압 교차점 (T)
+            const pure_BP_T = Math.log(1.0 / 0.1) / 0.023;
+            const pure_FP_T = T_melt(1.0);
+            
+            const sol_BP_T = Math.log(1.0 / (0.1 * X_solvent)) / 0.023;
+            const sol_FP_T = T_sol_melt(1.0);
+
+            // 클리핑(캔버스 바깥 렌더링 방지)
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(padX, padY - 20, plotW + 30, plotH + 20);
+            ctx.clip();
+
+            const drawFunctionCurve = (fn, tStart, tEnd, color) => {
+                ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 4;
+                for(let t = tStart; t <= tEnd; t += 0.5) {
+                    if (t === tStart) ctx.moveTo(getX(t), getY(fn(t)));
+                    else ctx.lineTo(getX(t), getY(fn(t)));
+                }
+                ctx.stroke();
+            };
+
+            // 순수 용매(파란색)
+            drawFunctionCurve(P_sub, -60, TP_T, '#3b82f6');
+            drawFunctionCurve(P_vap, TP_T, 160, '#3b82f6');
+            ctx.beginPath(); ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 4;
+            ctx.moveTo(getX(TP_T), getY(TP_P)); ctx.lineTo(getX(T_melt(1.5)), getY(1.5)); ctx.stroke();
+
+            // 용액(빨간색)
+            if (eff_conc > 0) {
+                drawFunctionCurve(P_sol_vap, new_TP_T, 160, '#ef4444');
+                ctx.beginPath(); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4;
+                ctx.moveTo(getX(new_TP_T), getY(new_TP_P)); ctx.lineTo(getX(T_sol_melt(1.5)), getY(1.5)); ctx.stroke();
+            }
+            ctx.restore();
+
+            // 수직 점선(교점)
+            ctx.beginPath(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2;
+            ctx.moveTo(getX(pure_FP_T), y1atm); ctx.lineTo(getX(pure_FP_T), padY + plotH);
+            ctx.moveTo(getX(pure_BP_T), y1atm); ctx.lineTo(getX(pure_BP_T), padY + plotH);
+            ctx.stroke();
+            
+            if (eff_conc > 0) {
+                ctx.beginPath(); ctx.strokeStyle = '#ef4444';
+                ctx.moveTo(getX(sol_FP_T), y1atm); ctx.lineTo(getX(sol_FP_T), padY + plotH);
+                ctx.moveTo(getX(sol_BP_T), y1atm); ctx.lineTo(getX(sol_BP_T), padY + plotH);
+                ctx.stroke(); 
+            }
+            ctx.setLineDash([]);
+
+            // 화살표 그리기
+            if (eff_conc > 0) {
+                const arrowY = padY + plotH - 30;
+                const drawDeltaArrow = (x1, x2, label, color) => {
+                    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 4;
+                    ctx.moveTo(x1, arrowY); ctx.lineTo(x2, arrowY); ctx.stroke();
+                    ctx.beginPath(); ctx.fillStyle = color;
+                    if(x2 > x1) { 
+                        ctx.moveTo(x2, arrowY); ctx.lineTo(x2-12, arrowY-8); ctx.lineTo(x2-12, arrowY+8);
+                    } else { 
+                        ctx.moveTo(x2, arrowY); ctx.lineTo(x2+12, arrowY-8); ctx.lineTo(x2+12, arrowY+8);
+                    }
+                    ctx.fill();
+                    
+                    ctx.font = 'bold 16px "Malgun Gothic"'; 
+                    const textWidth = ctx.measureText(label).width;
+                    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                    ctx.fillRect((x1+x2)/2 - textWidth/2 - 4, arrowY - 26, textWidth + 8, 18);
+                    ctx.fillStyle = color; ctx.textAlign = 'center';
+                    ctx.fillText(label, (x1+x2)/2, arrowY - 12);
+                };
+
+                drawDeltaArrow(getX(pure_FP_T), getX(sol_FP_T), 'ΔTf (내림)', '#2563eb');
+                drawDeltaArrow(getX(pure_BP_T), getX(sol_BP_T), 'ΔTb (오름)', '#ef4444');
+                
+                ctx.fillStyle = '#6b7280'; ctx.font = 'bold 14px "Malgun Gothic"'; ctx.textAlign = 'left';
+                ctx.fillText('* 과학적 팩트: 용액의 기화 곡선은 전 구간에서 라울의 법칙에 따라 내려가며 절대 순수 용매와 교차하지 않습니다.', padX + 20, padY + plotH - 10);
+            }
+
+            // 범례
+            ctx.fillStyle = '#3b82f6'; ctx.font = 'bold 18px "Malgun Gothic"'; ctx.textAlign = 'left';
+            ctx.fillText('순수 용매', getX(-25), getY(P_vap(-25)) - 15);
+            ctx.fillStyle = '#ef4444';
+            if (eff_conc > 0) ctx.fillText('용액', getX(30), getY(P_sol_vap(30)) + 30);
+        }
+
+        function drawOsmosisCanvas(eff_conc) {
+            const canvas = document.getElementById('colCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const cx = w / 2;
+            const cy = h / 2 + 50; 
+            const tubeDist = 180; 
+            const tubeW = 70;     
+            const tubeH = 200;    
+            
+            const rOut = tubeDist/2 + tubeW/2;
+            const rIn = tubeDist/2 - tubeW/2;
+
+            const baseLevel = cy - 80;
+            const diff = eff_conc * 10; 
+            const leftLevel = baseLevel + diff / 2; 
+            const rightLevel = baseLevel - diff / 2; 
+
+            // U자관 경로
+            const pathUTube = new Path2D();
+            pathUTube.moveTo(cx - rOut, cy - tubeH);
+            pathUTube.lineTo(cx - rOut, cy); 
+            pathUTube.arc(cx, cy, rOut, Math.PI, 0, true); 
+            pathUTube.lineTo(cx + rOut, cy - tubeH); 
+            pathUTube.lineTo(cx + rIn, cy - tubeH); 
+            pathUTube.lineTo(cx + rIn, cy); 
+            pathUTube.arc(cx, cy, rIn, 0, Math.PI, false); 
+            pathUTube.lineTo(cx - rIn, cy - tubeH); 
+            pathUTube.closePath(); 
+
+            // 클리핑 적용 후 색칠
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, leftLevel, cx, h); 
+            ctx.clip();
+            ctx.fillStyle = 'rgba(191, 219, 254, 0.6)'; 
+            ctx.fill(pathUTube);
+            ctx.restore();
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(cx, rightLevel, w, h); 
+            ctx.clip();
+            ctx.fillStyle = 'rgba(167, 139, 250, 0.7)'; 
+            ctx.fill(pathUTube);
+            ctx.restore();
+
+            // 유리 외곽선
+            ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 6;
+            ctx.stroke(pathUTube);
+
+            // 반투막
+            ctx.beginPath();
+            ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5;
+            ctx.moveTo(cx, cy + rIn); ctx.lineTo(cx, cy + rOut);
+            ctx.stroke(); ctx.setLineDash([]);
+            
+            ctx.fillStyle = '#ef4444'; ctx.font = 'bold 18px "Malgun Gothic"'; ctx.textAlign = 'center';
+            ctx.fillText('반투막', cx, cy + rOut + 25);
+
+            // 라벨링
+            ctx.fillStyle = '#1e3a8a'; ctx.font = 'bold 20px "Malgun Gothic"';
+            ctx.fillText('순수 용매', cx - tubeDist/2, cy - tubeH - 25);
+            ctx.fillStyle = '#5b21b6';
+            ctx.fillText('용액', cx + tubeDist/2, cy - tubeH - 25);
+
+            // 입자
+            ctx.fillStyle = '#8b5cf6';
+            let numParticles = Math.min(150, eff_conc * 6);
+            for(let i=0; i<numParticles; i++) {
+                let px = cx + rIn + 10 + Math.random()*(tubeW - 20);
+                let py = rightLevel + 20 + Math.random()*(cy - rightLevel - 10);
+                ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI*2); ctx.fill();
+            }
+
+            // 삼투압 화살표
+            if (eff_conc > 0) {
+                ctx.beginPath(); ctx.setLineDash([6, 6]); ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 2;
+                ctx.moveTo(cx - rOut, leftLevel); ctx.lineTo(cx + rOut + 60, leftLevel);
+                ctx.moveTo(cx + rIn, rightLevel); ctx.lineTo(cx + rOut + 60, rightLevel);
+                ctx.stroke(); ctx.setLineDash([]);
+
+                const arrowX = cx + rOut + 40;
+                ctx.beginPath(); ctx.strokeStyle = '#10b981'; ctx.lineWidth = 4;
+                ctx.moveTo(arrowX, leftLevel); ctx.lineTo(arrowX, rightLevel); ctx.stroke();
+                
+                ctx.beginPath(); ctx.fillStyle = '#10b981';
+                ctx.moveTo(arrowX, rightLevel); ctx.lineTo(arrowX - 10, rightLevel + 12); ctx.lineTo(arrowX + 10, rightLevel + 12); ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(arrowX, leftLevel); ctx.lineTo(arrowX - 10, leftLevel - 12); ctx.lineTo(arrowX + 10, leftLevel - 12); ctx.fill();
+
+                ctx.fillStyle = '#10b981'; ctx.textAlign = 'left'; ctx.font = 'bold 20px "Malgun Gothic"';
+                ctx.fillText('수위차 (h)', arrowX + 15, (leftLevel + rightLevel)/2 - 5);
+                ctx.fillStyle = '#ef4444';
+                ctx.fillText('≡ 삼투압 (π)', arrowX + 15, (leftLevel + rightLevel)/2 + 25);
+
+                const moveY = cy + (rIn+rOut)/2;
+                ctx.beginPath(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 6;
+                ctx.moveTo(cx - 50, moveY); ctx.lineTo(cx - 15, moveY); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx - 15, moveY); ctx.lineTo(cx - 25, moveY - 10); ctx.lineTo(cx - 25, moveY + 10); ctx.fillStyle = '#2563eb'; ctx.fill();
+                ctx.font = 'bold 16px "Malgun Gothic"'; ctx.textAlign = 'center'; ctx.fillText('물(용매) 이동', cx - 60, moveY - 15);
+            }
+        }
+
+
+        // ==========================================
+        // --- 5번 탭: 분별 증류 (Fractional Distillation) 로직 ---
+        // ==========================================
+        function updateDistillation() {
+            // X2는 헵탄(덜 휘발성)의 몰 분율
+            let x_heptane_percent = document.getElementById('slider-dist-x2').value;
+            let X2_liq = x_heptane_percent / 100;
+            
+            // 데이터 설정 (이미지와 유사한 형태를 만들기 위함)
+            const P_hex = 150;  // 헥산의 순수 증기압 (높음)
+            const P_hept = 50;  // 헵탄의 순수 증기압 (낮음)
+            
+            // 압력-조성 기체 평형 식: Y2 = (P_hept * X2) / P_total
+            const P_total = P_hex * (1 - X2_liq) + P_hept * X2_liq;
+            const Y2_vap = (P_hept * X2_liq) / P_total; // 평형 상태 기체의 헵탄 몰분율
+            
+            // UI 업데이트
+            document.getElementById('val-dist-x2').innerText = X2_liq.toFixed(3);
+            document.getElementById('dist-liqiuid-x').innerText = X2_liq.toFixed(3);
+            document.getElementById('dist-vapor-y').innerText = Y2_vap.toFixed(3);
+            document.getElementById('dist-new-liquid').innerText = Y2_vap.toFixed(3);
+
+            // 캔버스 그리기
+            drawDistillationPX(X2_liq, Y2_vap, P_total, P_hex, P_hept);
+            drawDistillationTX(X2_liq, Y2_vap);
+        }
+
+        function drawDistillationPX(x_liq, y_vap, p_liq, P1, P2) {
+            const canvas = document.getElementById('pxCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            const padX = 70, padY = 40, plotW = w - 100, plotH = h - 80;
+            ctx.clearRect(0, 0, w, h);
+
+            // 좌표 매핑 함수
+            const getX = (x) => padX + x * plotW;
+            const getY = (p) => padY + plotH - (p / 160) * plotH;
+
+            // 배경 및 축 그리기
+            ctx.beginPath();
+            ctx.rect(padX, padY, plotW, plotH);
+            ctx.strokeStyle = '#374151'; ctx.lineWidth = 2; ctx.stroke();
+
+            ctx.fillStyle = '#1f2937'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('0', padX, padY + plotH + 20);
+            ctx.fillText('성분 2 (헵탄)의 몰 분율 (X₂)', padX + plotW/2, padY + plotH + 35);
+            ctx.fillText('1', padX + plotW, padY + plotH + 20);
+            
+            ctx.save(); ctx.translate(padX - 40, padY + plotH/2); ctx.rotate(-Math.PI/2);
+            ctx.fillText('압력 (Pressure)', 0, 0); ctx.restore();
+
+            // 곡선 데이터 생성
+            const ptsLiq = [], ptsVap = [];
+            for(let i=0; i<=100; i++){
+                let x = i/100;
+                let pt = P1*(1-x) + P2*x;  // 액체 선 (직선)
+                let yv = (P2*x)/pt;        // 기체 평형 조성 (x축 값)
+                
+                ptsLiq.push({x: getX(x), y: getY(pt)});
+                // 기체선: y좌표는 동일한 pt를 갖지만, x좌표가 yv임 (Dew point curve)
+                ptsVap.push({x: getX(yv), y: getY(pt)}); 
+            }
+
+            // 영역 칠하기 (액체 영역 - 직선 위)
+            ctx.beginPath(); ctx.moveTo(ptsLiq[0].x, ptsLiq[0].y);
+            for(let p of ptsLiq) ctx.lineTo(p.x, p.y);
+            ctx.lineTo(getX(1), padY); ctx.lineTo(getX(0), padY); ctx.closePath();
+            ctx.fillStyle = 'rgba(191, 219, 254, 0.5)'; ctx.fill(); // 옅은 파란색
+
+            // 영역 칠하기 (기체 영역 - 곡선 아래)
+            ctx.beginPath(); ctx.moveTo(ptsVap[0].x, ptsVap[0].y);
+            for(let p of ptsVap) ctx.lineTo(p.x, p.y);
+            ctx.lineTo(getX(1), padY+plotH); ctx.lineTo(getX(0), padY+plotH); ctx.closePath();
+            ctx.fillStyle = 'rgba(254, 202, 202, 0.4)'; ctx.fill(); // 옅은 분홍색
+
+            // 선 그리기
+            ctx.beginPath(); ctx.moveTo(ptsLiq[0].x, ptsLiq[0].y);
+            for(let p of ptsLiq) ctx.lineTo(p.x, p.y);
+            ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2.5; ctx.stroke();
+            
+            ctx.beginPath(); ctx.moveTo(ptsVap[0].x, ptsVap[0].y);
+            for(let p of ptsVap) ctx.lineTo(p.x, p.y);
+            ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2.5; ctx.stroke();
+
+            // 텍스트 라벨 (액체, 증기, 순수 기압)
+            ctx.fillStyle = '#1e3a8a'; ctx.font = 'bold 16px sans-serif'; ctx.fillText('액체 (Liquid)', padX + plotW*0.7, padY + 30);
+            ctx.fillStyle = '#991b1b'; ctx.fillText('증기 (Vapor)', padX + plotW*0.3, padY + plotH - 20);
+            
+            ctx.fillStyle = '#374151'; ctx.textAlign = 'right';
+            ctx.fillText('P°₁', getX(0) - 10, getY(P1) + 5);
+            ctx.textAlign = 'left';
+            ctx.fillText('P°₂', getX(1) + 10, getY(P2) + 5);
+
+            // 화살표 경로 그리기 (증류 시뮬레이션)
+            const arrowColor = '#2563eb';
+            const drawArrow = (x1, y1, x2, y2) => {
+                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+                ctx.strokeStyle = arrowColor; ctx.lineWidth = 2.5; ctx.stroke();
+                // 화살표 머리
+                const angle = Math.atan2(y2-y1, x2-x1);
+                ctx.beginPath(); ctx.moveTo(x2, y2);
+                ctx.lineTo(x2 - 10*Math.cos(angle-Math.PI/6), y2 - 10*Math.sin(angle-Math.PI/6));
+                ctx.lineTo(x2 - 10*Math.cos(angle+Math.PI/6), y2 - 10*Math.sin(angle+Math.PI/6));
+                ctx.fillStyle = arrowColor; ctx.fill();
+            };
+
+            // 점 찍기 함수
+            const drawDot = (x, y, color) => {
+                ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI*2);
+                ctx.fillStyle = color; ctx.fill(); ctx.stroke();
+            }
+
+            // [경로 1] 현재 액체에서 같은 압력의 증기로 (수평)
+            const curY = getY(p_liq);
+            drawArrow(getX(x_liq), curY, getX(y_vap), curY);
+            
+            // [경로 2] 기체 상태에서 응축되어 압력이 변함 (수직 상향 - 액체선 도달)
+            const p_newLiq = P1*(1-y_vap) + P2*y_vap;
+            drawArrow(getX(y_vap), curY, getX(y_vap), getY(p_newLiq));
+            
+            // [경로 3] 다음 증류 단계 (수평) - 1단계 더 그리기
+            const y_vap2 = (P2*y_vap) / p_newLiq;
+            drawArrow(getX(y_vap), getY(p_newLiq), getX(y_vap2), getY(p_newLiq));
+
+            // 포인트들 강조
+            drawDot(getX(x_liq), curY, '#ef4444'); 
+            drawDot(getX(y_vap), curY, '#10b981');
+            drawDot(getX(y_vap), getY(p_newLiq), '#ef4444');
+
+            // 축으로 내리는 점선
+            ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 1.5;
+            ctx.moveTo(getX(x_liq), curY); ctx.lineTo(getX(x_liq), padY+plotH);
+            ctx.moveTo(getX(y_vap), curY); ctx.lineTo(getX(y_vap), padY+plotH);
+            ctx.stroke(); ctx.setLineDash([]);
+
+            // 조성 레이블
+            ctx.fillStyle = '#ef4444'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(`X₂=${x_liq.toFixed(3)}`, getX(x_liq), padY+plotH-5);
+            ctx.fillStyle = '#10b981';
+            ctx.fillText(`X₂'=${y_vap.toFixed(3)}`, getX(y_vap) - 20, padY+plotH-5);
+        }
+
+        function drawDistillationTX(x_liq, y_vap) {
+            const canvas = document.getElementById('txCanvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            const padX = 70, padY = 40, plotW = w - 100, plotH = h - 80;
+            ctx.clearRect(0, 0, w, h);
+
+            // 온도 매핑 (헥산 69도, 헵탄 98도)
+            const T_hex = 69, T_hept = 98;
+            const getX = (x) => padX + x * plotW;
+            const getY = (t) => padY + plotH - ((t - 60) / 45) * plotH; // 60 ~ 105 범위
+
+            // 배경 및 축
+            ctx.beginPath(); ctx.rect(padX, padY, plotW, plotH);
+            ctx.strokeStyle = '#374151'; ctx.lineWidth = 2; ctx.stroke();
+
+            ctx.fillStyle = '#1f2937'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('0', padX, padY + plotH + 20);
+            ctx.fillText('성분 2 (헵탄)의 몰 분율 (X₂)', padX + plotW/2, padY + plotH + 35);
+            ctx.fillText('1', padX + plotW, padY + plotH + 20);
+            
+            ctx.save(); ctx.translate(padX - 40, padY + plotH/2); ctx.rotate(-Math.PI/2);
+            ctx.fillText('온도 (Temperature)', 0, 0); ctx.restore();
+
+            // T-X 곡선 생성 (물리적 이상용액 끓는점 수식 단순화 모델)
+            const ptsLiq = [], ptsVap = [];
+            for(let i=0; i<=100; i++){
+                let x = i/100;
+                // 액체 곡선 (아래쪽) - Bubble point
+                let t_liq = T_hex + (T_hept - T_hex) * x - 5*x*(1-x); 
+                ptsLiq.push({x: getX(x), y: getY(t_liq)});
+                
+                // 기체 곡선 (위쪽) - 증기 조성 (상대 휘발도 반영한 근사)
+                // P-X 그래프와 정합성을 맞추기 위해 x에 대한 기체 조성을 x축에 배치
+                const P1 = 150, P2 = 50; 
+                let pt = P1*(1-x) + P2*x;
+                let yv = (P2*x)/pt; 
+                ptsVap.push({x: getX(yv), y: getY(t_liq)});
+            }
+
+            // 증기 영역 칠하기 (위쪽)
+            ctx.beginPath(); ctx.moveTo(ptsVap[0].x, ptsVap[0].y);
+            for(let p of ptsVap) ctx.lineTo(p.x, p.y);
+            ctx.lineTo(getX(1), padY); ctx.lineTo(getX(0), padY); ctx.closePath();
+            ctx.fillStyle = 'rgba(254, 202, 202, 0.4)'; ctx.fill();
+
+            // 액체 영역 칠하기 (아래쪽)
+            ctx.beginPath(); ctx.moveTo(ptsLiq[0].x, ptsLiq[0].y);
+            for(let p of ptsLiq) ctx.lineTo(p.x, p.y);
+            ctx.lineTo(getX(1), padY+plotH); ctx.lineTo(getX(0), padY+plotH); ctx.closePath();
+            ctx.fillStyle = 'rgba(191, 219, 254, 0.5)'; ctx.fill();
+
+            // 곡선 그리기
+            ctx.beginPath(); ctx.moveTo(ptsLiq[0].x, ptsLiq[0].y);
+            for(let p of ptsLiq) ctx.lineTo(p.x, p.y);
+            ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2.5; ctx.stroke();
+            
+            ctx.beginPath(); ctx.moveTo(ptsVap[0].x, ptsVap[0].y);
+            for(let p of ptsVap) ctx.lineTo(p.x, p.y);
+            ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2.5; ctx.stroke();
+
+            // 라벨링
+            ctx.fillStyle = '#1e3a8a'; ctx.font = 'bold 16px sans-serif'; ctx.fillText('액체 (Liquid)', padX + plotW*0.7, padY + plotH - 30);
+            ctx.fillStyle = '#991b1b'; ctx.fillText('증기 (Vapor)', padX + plotW*0.3, padY + 30);
+            
+            ctx.fillStyle = '#374151'; ctx.textAlign = 'right'; ctx.fillText('T¹_b', getX(0) - 10, getY(T_hex) + 5);
+            ctx.textAlign = 'left'; ctx.fillText('T²_b', getX(1) + 10, getY(T_hept) + 5);
+
+            // 화살표 그리기 기능
+            const drawArrow = (x1, y1, x2, y2, color='#ef4444') => {
+                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+                ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
+                const angle = Math.atan2(y2-y1, x2-x1);
+                ctx.beginPath(); ctx.moveTo(x2, y2);
+                ctx.lineTo(x2 - 10*Math.cos(angle-Math.PI/6), y2 - 10*Math.sin(angle-Math.PI/6));
+                ctx.lineTo(x2 - 10*Math.cos(angle+Math.PI/6), y2 - 10*Math.sin(angle+Math.PI/6));
+                ctx.fillStyle = color; ctx.fill();
+            };
+
+            // 온도 계산
+            const t_liq1 = T_hex + (T_hept - T_hex)*x_liq - 5*x_liq*(1-x_liq);
+            const curY = getY(t_liq1);
+            
+            // [경로 1] 가열하여 끓음: 기체 조성으로 이동 (수평 화살표 - 왼쪽으로 이동)
+            drawArrow(getX(x_liq), curY, getX(y_vap), curY, '#ef4444');
+            
+            // [경로 2] 응축: 같은 조성에서 액체 상태로 온도 강하 (수직 화살표 - 아래로 이동)
+            const t_liq2 = T_hex + (T_hept - T_hex)*y_vap - 5*y_vap*(1-y_vap);
+            drawArrow(getX(y_vap), curY, getX(y_vap), getY(t_liq2), '#2563eb');
+
+            // 점선 보조선
+            ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 1.5;
+            ctx.moveTo(getX(x_liq), curY); ctx.lineTo(getX(x_liq), padY+plotH);
+            ctx.moveTo(getX(y_vap), getY(t_liq2)); ctx.lineTo(getX(y_vap), padY+plotH);
+            ctx.stroke(); ctx.setLineDash([]);
+
+            // 조성 레이블
+            ctx.fillStyle = '#374151'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('원래 용액의 조성', getX(x_liq) + 30, padY + plotH - 35);
+            ctx.fillText('첫 번째 증기의 조성', getX(y_vap) + 30, padY + plotH - 15);
+            
+            ctx.beginPath(); ctx.arc(getX(x_liq), curY, 5, 0, Math.PI*2); ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(getX(y_vap), curY, 5, 0, Math.PI*2); ctx.fillStyle = '#10b981'; ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(getX(y_vap), getY(t_liq2), 5, 0, Math.PI*2); ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.stroke();
+        }
+
+        // 초기화
+        window.onload = () => {
+            updateEnthalpy();
+            updateRaoult();
+            updateVantHoff();
+            updateColligative();
+            updateDistillation(); 
+        };
+    </script>
+</body>
+</html>
